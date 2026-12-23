@@ -176,8 +176,8 @@ def main():
     ap.add_argument("--out", default=os.path.join(here, "gomotor.ttf"))
     ap.add_argument("--cap", type=float, default=700.0,
                     help="cap height in font units (0.7 em)")
-    ap.add_argument("--ascent", type=float, default=840.0,
-                    help="line ascent in font units (covers accents + pen)")
+    ap.add_argument("--ascent", type=float, default=None,
+                    help="line ascent in font units (default: isotropic from min_y + pen)")
     ap.add_argument("--descent", type=float, default=200.0,
                     help="line descent in font units (covers comma + pen)")
     ap.add_argument("--width", type=float, default=7.0, help="pen width in %% of cap height")
@@ -199,26 +199,17 @@ def main():
     advance = args.advance if args.advance is not None else cap
     pen_r = (args.width / 100.0) * cap / 2.0
 
-    # Proportional vertical layout. The body (baseline..cap top) maps to the
-    # full cap height; accents and the comma descender are compressed into the
-    # ascent/descent margins so line height stays proportional to the cap.
+    # Isotropic (1:1 X/Y) scaling across body, accents, and descenders so caron/acute
+    # angles (Golden Ratio 8:13 -> 63.2° apex / 58.4° slope) and square ring Ů are
+    # never vertically squashed.
     body_scale = cap / cap_units
-    accent_span = max(args.ascent - cap - pen_r, 0.0)
-    desc_span = max(args.descent - pen_r, 0.0)
-    accent_units = 0.0 - min_y
-    desc_units = max_y - cap_units
-
-    def map_y(y):
-        if y <= 0:
-            t = (0.0 - y) / accent_units
-            return cap + accent_span * t
-        if y <= cap_units:
-            return body_scale * (cap_units - y)
-        t = (y - cap_units) / desc_units
-        return -(desc_span * t)
+    natural_ascent = math.ceil((cap_units - min_y) * body_scale + pen_r)
+    natural_descent = math.ceil(max(0.0, (max_y - cap_units) * body_scale + pen_r))
+    effective_ascent = args.ascent if args.ascent is not None else max(1000, natural_ascent)
+    effective_descent = max(args.descent, natural_descent)
 
     def to_font(x, y):
-        return (x * body_scale, map_y(y))
+        return (x * body_scale, (cap_units - y) * body_scale)
 
     base = {cp: glyph for cp, glyph in alphabet.items()}
     base.update({cp.lower(): glyph for cp, glyph in alphabet.items() if cp.isalpha() and cp.isupper()})
@@ -265,8 +256,8 @@ def main():
     for alias, target in ((0x2013, 0x002D), (0x2014, 0x002D)):
         cmap[alias] = f"uni{target:04X}"
 
-    ascent = int(round(args.ascent))
-    descent = -int(round(args.descent))
+    ascent = int(round(effective_ascent))
+    descent = -int(round(effective_descent))
 
     fb = FontBuilder(1000, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
@@ -278,9 +269,9 @@ def main():
         "copyright": "Copyleft 🄯 2026 Kof",
         "familyName": "Gomotor",
         "styleName": "Regular",
-        "uniqueFontIdentifier": "Gomotor Regular 0.1",
+        "uniqueFontIdentifier": "Gomotor Regular 0.2",
         "fullName": "Gomotor Regular",
-        "version": "Version 0.1",
+        "version": "Version 0.2",
         "psName": "Gomotor-Regular",
     })
     fb.setupOS2(
