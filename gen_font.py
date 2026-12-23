@@ -266,7 +266,7 @@ def main():
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ascent, descent=descent)
     fb.setupNameTable({
-        "copyright": "Copyleft 🄯 2026 Kof",
+        "copyright": "Copyleft 🄯 2026 Kof & Techné (τέχνη)",
         "familyName": "Gomotor",
         "styleName": "Regular",
         "uniqueFontIdentifier": "Gomotor Regular 0.2",
